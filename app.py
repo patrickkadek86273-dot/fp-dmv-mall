@@ -5,13 +5,14 @@ import streamlit as st
 import matplotlib.pyplot as plt
 from pathlib import Path
 from scipy.cluster.hierarchy import linkage, dendrogram
+from scipy.stats import kruskal, chi2_contingency
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans, AgglomerativeClustering
 from sklearn.metrics import (silhouette_score, davies_bouldin_score,
                              calinski_harabasz_score, adjusted_rand_score)
 
 INC, SPD = "Annual Income (k$)", "Spending Score (1-100)"
-WARNA = ["#2a78d6", "#eb6834", "#1baa7a", "#eda100", "#e87ba4"]
+WARNA = ["#2a78d6", "#eb6834", "#1baa7a", "#eda100", "#e87ba4", "#7a5cc7", "#6b7a8f"]
 STRATEGI = {
     "Pendapatan Tinggi, Belanja Tinggi": "Program loyalitas premium, akses awal produk baru, layanan eksklusif.",
     "Pendapatan Tinggi, Belanja Rendah": "Penawaran bernilai/kualitas, undangan event, rekomendasi personal.",
@@ -46,8 +47,8 @@ def latih():
     ari = adjusted_rand_score(km.labels_, hc)
     return df, sc, km, peta, X, ev, ari
 
-def legenda():
-    st.markdown(" &nbsp; ".join(f"<span style='color:{w}'>●</span> {n}" for w, n in zip(WARNA, sorted(STRATEGI))),
+def legenda(names):
+    st.markdown(" &nbsp; ".join(f"<span style='color:{w}'>●</span> {n}" for w, n in zip(WARNA, sorted(names))),
                 unsafe_allow_html=True)
 
 def scatter(data, kolom, judul):
@@ -88,34 +89,84 @@ with t0:
                 "- Nama segmen diberikan oleh peneliti berdasarkan rata-rata tiap cluster.\n"
                 "- Strategi promosi adalah **rekomendasi** berdasarkan profil segmen, belum diuji efeknya.")
 
+    st.subheader("Keterbatasan")
+    st.markdown("- Data hanya **200 pelanggan** dengan sedikit variabel, sehingga belum tentu berlaku untuk mall lain.\n"
+                "- Dataset tidak memuat riwayat promosi, sehingga **efektivitas strategi belum diuji**. Pengujian lanjutan dapat memakai A/B testing.\n"
+                "- Prediksi pelanggan baru memakai K-Means (pusat cluster terdekat); Agglomerative tidak punya fungsi prediksi bawaan.")
+
 with t1:
     st.altair_chart(scatter(df, "Segmen", "Segmen pelanggan (K-Means, k = 5)").interactive(), width="stretch")
-    legenda()
+    legenda(STRATEGI)
     prof = df.groupby("Segmen").agg(Jumlah=("CustomerID", "size"), Usia=("Age", "mean"),
                                     Pendapatan=(INC, "mean"), Skor_Belanja=(SPD, "mean")).round(1)
     prof["Persen"] = (prof.Jumlah / len(df) * 100).round(1)
-    prof["Strategi"] = prof.index.map(STRATEGI)
-    st.dataframe(prof, width="stretch")
+    st.subheader("Strategi promosi per segmen")
+    st.caption("Rekomendasi berdasarkan profil segmen; efeknya belum diuji.")
+    nama_urut = sorted(STRATEGI)
+    for baris in (nama_urut[:3], nama_urut[3:]):
+        kolom = st.columns(3)
+        for kol, n in zip(kolom, baris):
+            with kol.container(border=True):
+                p = prof.loc[n]
+                w = WARNA[nama_urut.index(n)]
+                st.markdown(f"<span style='color:{w}'>●</span> **{n}**", unsafe_allow_html=True)
+                st.caption(f"{int(p.Jumlah)} pelanggan ({p.Persen}%) · usia {p.Usia} th · pendapatan {p.Pendapatan} k$ · skor {p.Skor_Belanja}")
+                st.write(STRATEGI[n])
+    st.subheader("Profil usia dan gender")
+    pa, pb = st.columns(2)
+    with pa:
+        st.altair_chart(alt.Chart(df).mark_boxplot(size=26).encode(
+            y=alt.Y("Segmen:N", title=None, sort=nama_urut, axis=alt.Axis(labelLimit=260)),
+            x=alt.X("Age:Q", title="Usia"),
+            color=alt.Color("Segmen:N", scale=alt.Scale(domain=nama_urut, range=WARNA[:5]), legend=None)
+        ).properties(title="Sebaran usia per segmen", height=300), width="stretch")
+    with pb:
+        g = df.groupby(["Segmen", "Gender"]).size().reset_index(name="n")
+        g["Persen"] = g.n / g.groupby("Segmen").n.transform("sum") * 100
+        st.altair_chart(alt.Chart(g).mark_bar().encode(
+            y=alt.Y("Segmen:N", title=None, sort=nama_urut, axis=alt.Axis(labelLimit=260)),
+            x=alt.X("Persen:Q", title="Persen (%)", scale=alt.Scale(domain=[0, 100])),
+            color=alt.Color("Gender:N", scale=alt.Scale(domain=["Female", "Male"], range=["#e87ba4", "#2a78d6"])),
+            tooltip=["Segmen", "Gender", alt.Tooltip("Persen:Q", format=".1f")]
+        ).properties(title="Proporsi gender per segmen", height=300), width="stretch")
+    h = kruskal(*[x.Age for _, x in df.groupby("Segmen")])
+    chi = chi2_contingency(pd.crosstab(df.Segmen, df.Gender))
+    st.info(f"**Uji Kruskal-Wallis (usia antar segmen):** H = {h.statistic:.1f}, p = {h.pvalue:.1e} → usia berbeda signifikan.  \n"
+            f"**Uji Chi-square (gender antar segmen):** p = {chi[1]:.2f} → gender tidak berbeda signifikan.")
+    with st.expander("Tabel profil segmen"):
+        st.dataframe(prof, width="stretch")
 
 with t2:
-    st.subheader("K-Means vs Agglomerative Hierarchical (k = 5)")
-    e5 = ev[ev.k == 5].set_index("Metode").round(3)
+    k = st.slider("Jumlah cluster (k)", 3, 7, 5, help="k = 5 adalah pilihan terbaik menurut Silhouette")
+    if k == 5:
+        d = df[["CustomerID", "Gender", "Age", INC, SPD, "Segmen", "Segmen_Hierarki"]].copy()
+        a_col, b_col = "Segmen", "Segmen_Hierarki"
+    else:
+        kmk = KMeans(k, n_init=25, random_state=42).fit(X)
+        hck = AgglomerativeClustering(k, linkage="ward").fit_predict(X)
+        d = df[["CustomerID", "Gender", "Age", INC, SPD]].copy()
+        d["Segmen"] = [f"Cluster {i+1}" for i in kmk.labels_]
+        pm = {h: pd.Series(kmk.labels_[hck == h]).mode()[0] for h in range(k)}
+        d["Segmen_Hierarki"] = [f"Cluster {pm[h]+1}" for h in hck]
+        a_col, b_col = "Segmen", "Segmen_Hierarki"
+        st.caption("Untuk k selain 5, cluster tidak diberi nama segmen.")
+    ek = ev[ev.k == k].set_index("Metode").round(3)
+    st.subheader(f"K-Means vs Agglomerative Hierarchical (k = {k})")
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Silhouette K-Means", e5.loc["K-Means", "Silhouette"], f"{e5.loc['K-Means','Silhouette']-e5.loc['Hierarchical (Ward)','Silhouette']:+.3f} vs Hierarki")
-    m2.metric("Davies-Bouldin K-Means", e5.loc["K-Means", "Davies-Bouldin"])
-    m3.metric("Calinski-Harabasz K-Means", e5.loc["K-Means", "Calinski-Harabasz"])
-    m4.metric("Kesamaan hasil (ARI)", f"{ari:.3f}")
-    st.dataframe(e5.drop(columns="k"), width="stretch")
-    st.caption("Silhouette dan Calinski-Harabasz: makin tinggi makin baik. Davies-Bouldin: makin rendah makin baik. "
-               "Selisih kedua metode sangat tipis.")
+    m1.metric("Silhouette K-Means", ek.loc["K-Means", "Silhouette"], f"{ek.loc['K-Means','Silhouette']-ek.loc['Hierarchical (Ward)','Silhouette']:+.3f} vs Hierarki")
+    m2.metric("Davies-Bouldin K-Means", ek.loc["K-Means", "Davies-Bouldin"])
+    m3.metric("Calinski-Harabasz K-Means", ek.loc["K-Means", "Calinski-Harabasz"])
+    m4.metric("Kesamaan hasil (ARI)", f"{adjusted_rand_score(d[a_col], d[b_col]):.3f}")
+    st.dataframe(ek.drop(columns="k"), width="stretch")
+    st.caption("Silhouette dan Calinski-Harabasz: makin tinggi makin baik. Davies-Bouldin: makin rendah makin baik.")
     l, r = st.columns(2)
     with l:
-        st.altair_chart(scatter(df, "Segmen", "K-Means"), width="stretch")
+        st.altair_chart(scatter(d, a_col, "K-Means"), width="stretch")
     with r:
-        st.altair_chart(scatter(df, "Segmen_Hierarki", "Agglomerative Hierarchical (Ward)"), width="stretch")
-    legenda()
-    beda = int((df.Segmen != df.Segmen_Hierarki).sum())
-    st.info(f"Dari 200 pelanggan, **{beda}** masuk segmen berbeda antara kedua metode ({(200-beda)/200*100:.1f}% sama).")
+        st.altair_chart(scatter(d, b_col, "Agglomerative Hierarchical (Ward)"), width="stretch")
+    legenda(d[a_col].unique())
+    beda = int((d[a_col] != d[b_col]).sum())
+    st.info(f"Dari 200 pelanggan, **{beda}** masuk cluster berbeda antara kedua metode ({(200-beda)/200*100:.1f}% sama).")
     g1, g2 = st.columns(2)
     with g1:
         st.altair_chart(alt.Chart(ev).mark_line(point=True).encode(
@@ -124,16 +175,18 @@ with t2:
             tooltip=["Metode", "k", alt.Tooltip("Silhouette:Q", format=".3f")]).properties(
             title="Silhouette tiap jumlah cluster", height=320), width="stretch")
     with g2:
-        ik = ev[ev.Metode == "K-Means"].merge(
-            pd.DataFrame({"k": range(2, 11), "Inertia": [KMeans(k, n_init=25, random_state=42).fit(X).inertia_ for k in range(2, 11)]}), on="k")
+        ik = pd.DataFrame({"k": range(2, 11), "Inertia": [KMeans(i, n_init=25, random_state=42).fit(X).inertia_ for i in range(2, 11)]})
         st.altair_chart(alt.Chart(ik).mark_line(point=True, color=WARNA[0]).encode(
             x=alt.X("k:O", title="Jumlah cluster (k)"), y=alt.Y("Inertia:Q"),
             tooltip=["k", alt.Tooltip("Inertia:Q", format=".1f")]).properties(
             title="Elbow K-Means", height=320), width="stretch")
     st.markdown("**Dendrogram (Ward)**")
+    Z = linkage(X, "ward"); n = len(X)
+    cut = (Z[n - k - 1, 2] + Z[n - k, 2]) / 2
     fig, ax = plt.subplots(figsize=(11, 3.2))
-    dendrogram(linkage(X, "ward"), no_labels=True, ax=ax, color_threshold=0, above_threshold_color="#7a8794")
-    ax.set_ylabel("Jarak"); ax.spines[["top", "right"]].set_visible(False)
+    dendrogram(Z, no_labels=True, ax=ax, color_threshold=0, above_threshold_color="#7a8794")
+    ax.axhline(cut, color="#eb6834", linestyle="--", linewidth=1.5, label=f"Potongan untuk k = {k}")
+    ax.legend(frameon=False); ax.set_ylabel("Jarak"); ax.spines[["top", "right"]].set_visible(False)
     st.pyplot(fig)
 
 with t3:
@@ -142,6 +195,12 @@ with t3:
     label = km.predict(sc.transform(pd.DataFrame([[inc, spd]], columns=[INC, SPD])))[0]
     st.success(f"Segmen: **{peta[label]}**")
     st.write("Saran pemasaran:", STRATEGI[peta[label]])
+    baru = pd.DataFrame({INC: [inc], SPD: [spd], "Label": ["Pelanggan baru"]})
+    dasar = alt.Chart(baru).encode(x=INC, y=SPD, tooltip=["Label", INC, SPD])
+    titik = (dasar.mark_point(shape="circle", size=1400, strokeWidth=3, color="#111", filled=False)
+             + dasar.mark_point(shape="cross", size=500, strokeWidth=4, color="#111"))
+    st.altair_chart(scatter(df, "Segmen", "Posisi pelanggan baru (lingkaran dan tanda +)") + titik, width="stretch")
+    legenda(STRATEGI)
 
 with t4:
     semua = sorted(df.Segmen.unique())
