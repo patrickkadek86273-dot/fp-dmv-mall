@@ -13,6 +13,18 @@ from sklearn.metrics import (silhouette_score, davies_bouldin_score,
                              calinski_harabasz_score, adjusted_rand_score)
 
 INC, SPD = "Annual Income (k$)", "Spending Score (1-100)"
+
+# Tema grafik sendiri: teks gelap di atas dinding krem, apa pun tema browser (terang/gelap)
+alt.themes.register("deck", lambda: {"config": {
+    "background": "rgba(0,0,0,0)", "view": {"stroke": "transparent"},
+    "axis": {"labelColor": "#211a14", "titleColor": "#211a14", "gridColor": "rgba(33,26,20,.12)",
+             "domainColor": "rgba(33,26,20,.45)", "tickColor": "rgba(33,26,20,.45)"},
+    "title": {"color": "#211a14"},
+    "legend": {"labelColor": "#211a14", "titleColor": "#211a14"}}})
+alt.themes.enable("deck")
+
+def grafik(chart, **kw):
+    return st.altair_chart(chart, theme=None, **kw)
 WARNA = ["#c2263b", "#1f7a8c", "#b48a3e", "#3f7d4e", "#6b4e9b", "#d9703a", "#5b6470"]   # palet deck: merah, teal, kuningan, hijau, ungu
 STRATEGI = {
     "Pendapatan Tinggi, Belanja Tinggi": "Program loyalitas premium, akses awal produk baru, layanan eksklusif.",
@@ -146,6 +158,21 @@ header[data-testid="stHeader"] {background:transparent;}
        animation:flip .5s ease both; animation-delay:calc(var(--i)*22ms);}
 .flap.sp {background:none; box-shadow:none; width:12px; animation:none;}
 @keyframes flip {from {transform:rotateX(90deg); opacity:0;} to {transform:rotateX(0); opacity:1;}}
+
+/* paksa teks gelap agar terbaca walau browser memakai mode gelap atau config.toml tidak terbaca */
+.stApp, .stApp [data-testid="stMarkdownContainer"] :is(p, li, strong, em, h1, h2, h3, h4, span, a),
+.stApp [data-testid="stHeading"] *, .stApp [data-testid="stCaptionContainer"] *,
+.stApp [data-testid="stMetricLabel"] *, .stApp [data-testid="stMetricValue"] *,
+.stApp [data-testid="stWidgetLabel"] *, .stApp [data-testid="stSlider"] *, .stApp [data-testid="stExpander"] summary *,
+.stApp [role="tab"] p, .stApp [data-testid="stText"] {color:var(--ink) !important;}
+.stApp .hero h1 em, .stApp .eyebrow {color:var(--red) !important;}
+.stApp .hero p {color:rgba(33,26,20,.72) !important;}
+.stApp .board .flap {color:#f2d595 !important;}
+.stApp .board .lbl {color:#b9b0a0 !important;}
+.stApp [role="tab"][aria-selected="true"] p {color:#f4efe6 !important;}
+.stApp [data-testid="stMetricDelta"], .stApp [data-testid="stMetricDelta"] * {background:transparent !important; color:#1f7a45 !important;}
+.stApp code {background:#211a14 !important; color:#f4efe6 !important;}
+.stApp [data-testid="stSlider"] [role="slider"] {background:var(--red) !important;}
 @media (max-width:900px) {.rack {display:none;} .hero h1, .hero p {max-width:100%;} .flap {width:22px; height:32px; font-size:16px;}}
 @media (prefers-reduced-motion:reduce) {.flap {animation:none;} [data-testid="stVerticalBlockBorderWrapper"] {transition:none;}
   [data-testid="stVerticalBlockBorderWrapper"]:hover {transform:none;}}
@@ -204,7 +231,7 @@ with t0:
                 "- Prediksi pelanggan baru memakai K-Means (pusat cluster terdekat); Agglomerative tidak punya fungsi prediksi bawaan.")
 
 with t1:
-    st.altair_chart(scatter(df, "Segmen", "Segmen pelanggan (K-Means, k = 5)").interactive(), width="stretch")
+    grafik(scatter(df, "Segmen", "Segmen pelanggan (K-Means, k = 5)").interactive(), width="stretch")
     legenda(STRATEGI)
     st.caption("Belanja tinggi/rendah = Spending Score tinggi/rendah. Dasar penamaan segmen dijelaskan di tab Pengenalan.")
     prof = df.groupby("Segmen").agg(Jumlah=("CustomerID", "size"), Usia=("Age", "mean"),
@@ -225,7 +252,7 @@ with t1:
     st.subheader("Profil usia dan gender")
     pa, pb = st.columns(2)
     with pa:
-        st.altair_chart(alt.Chart(df).mark_boxplot(size=26).encode(
+        grafik(alt.Chart(df).mark_boxplot(size=26).encode(
             y=alt.Y("Segmen:N", title=None, sort=nama_urut, axis=alt.Axis(labelLimit=260)),
             x=alt.X("Age:Q", title="Usia"),
             color=alt.Color("Segmen:N", scale=alt.Scale(domain=nama_urut, range=WARNA[:5]), legend=None)
@@ -233,7 +260,7 @@ with t1:
     with pb:
         g = df.groupby(["Segmen", "Gender"]).size().reset_index(name="n")
         g["Persen"] = g.n / g.groupby("Segmen").n.transform("sum") * 100
-        st.altair_chart(alt.Chart(g).mark_bar().encode(
+        grafik(alt.Chart(g).mark_bar().encode(
             y=alt.Y("Segmen:N", title=None, sort=nama_urut, axis=alt.Axis(labelLimit=260)),
             x=alt.X("Persen:Q", title="Persen (%)", scale=alt.Scale(domain=[0, 100])),
             color=alt.Color("Gender:N", scale=alt.Scale(domain=["Female", "Male"], range=["#e87ba4", "#2a78d6"])),
@@ -272,9 +299,9 @@ with t2:
     st.caption("Silhouette dan Calinski-Harabasz: makin tinggi makin baik. Davies-Bouldin: makin rendah makin baik.")
     l, r = st.columns(2)
     with l:
-        st.altair_chart(scatter(d, a_col, "K-Means"), width="stretch")
+        grafik(scatter(d, a_col, "K-Means"), width="stretch")
     with r:
-        st.altair_chart(scatter(d, b_col, "Agglomerative Hierarchical (Ward)"), width="stretch")
+        grafik(scatter(d, b_col, "Agglomerative Hierarchical (Ward)"), width="stretch")
     legenda(d[a_col].unique())
     beda = int((d[a_col] != d[b_col]).sum())
     pct = (200 - beda) / 200 * 100
@@ -285,14 +312,14 @@ with t2:
                "ARI menghitung kesesuaian pasangan pelanggan dan sudah dikoreksi terhadap kesesuaian karena kebetulan, sehingga lebih ketat.")
     g1, g2 = st.columns(2)
     with g1:
-        st.altair_chart(alt.Chart(ev).mark_line(point=True).encode(
+        grafik(alt.Chart(ev).mark_line(point=True).encode(
             x=alt.X("k:O", title="Jumlah cluster (k)"), y=alt.Y("Silhouette:Q", scale=alt.Scale(zero=False)),
             color=alt.Color("Metode:N", scale=alt.Scale(domain=["K-Means", "Hierarchical (Ward)"], range=WARNA[:2])),
             tooltip=["Metode", "k", alt.Tooltip("Silhouette:Q", format=".3f")]).properties(
             title="Silhouette tiap jumlah cluster", height=320), width="stretch")
     with g2:
         ik = pd.DataFrame({"k": range(2, 11), "Inertia": [KMeans(i, n_init=25, random_state=42).fit(X).inertia_ for i in range(2, 11)]})
-        st.altair_chart(alt.Chart(ik).mark_line(point=True, color=WARNA[0]).encode(
+        grafik(alt.Chart(ik).mark_line(point=True, color=WARNA[0]).encode(
             x=alt.X("k:O", title="Jumlah cluster (k)"), y=alt.Y("Inertia:Q"),
             tooltip=["k", alt.Tooltip("Inertia:Q", format=".1f")]).properties(
             title="Elbow K-Means", height=320), width="stretch")
@@ -319,7 +346,7 @@ with t3:
     dasar = alt.Chart(baru).encode(x=alt.X(INC, scale=XS), y=alt.Y(SPD, scale=YS), tooltip=["Label", INC, SPD])
     titik = (dasar.mark_point(shape="circle", size=1400, strokeWidth=3, color="#111", filled=False)
              + dasar.mark_point(shape="cross", size=500, strokeWidth=4, color="#111"))
-    st.altair_chart(scatter(df, "Segmen", "Posisi pelanggan baru (lingkaran dan tanda +)") + titik, width="stretch")
+    grafik(scatter(df, "Segmen", "Posisi pelanggan baru (lingkaran dan tanda +)") + titik, width="stretch")
     legenda(STRATEGI)
 
 with t4:
