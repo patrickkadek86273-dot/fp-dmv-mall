@@ -13,7 +13,7 @@ from sklearn.metrics import (silhouette_score, davies_bouldin_score,
                              calinski_harabasz_score, adjusted_rand_score)
 
 INC, SPD = "Annual Income (k$)", "Spending Score (1-100)"
-WARNA = ["#2a78d6", "#eb6834", "#1baa7a", "#eda100", "#e87ba4", "#7a5cc7", "#6b7a8f"]
+WARNA = ["#c2263b", "#1f7a8c", "#b48a3e", "#3f7d4e", "#6b4e9b", "#d9703a", "#5b6470"]   # palet deck: merah, teal, kuningan, hijau, ungu
 STRATEGI = {
     "Pendapatan Tinggi, Belanja Tinggi": "Program loyalitas premium, akses awal produk baru, layanan eksklusif.",
     "Pendapatan Tinggi, Belanja Rendah": "Penawaran bernilai/kualitas, undangan event, rekomendasi personal.",
@@ -80,11 +80,84 @@ def scatter(data, kolom, judul):
         shape=alt.Shape(kolom, legend=None),
         tooltip=["CustomerID", "Gender", "Age", INC, SPD, kolom]).properties(title=judul, height=360)
 
-st.set_page_config(page_title="Segmentasi Pelanggan Mall", layout="wide")
+st.set_page_config(page_title="Segmentasi Pelanggan Mall", page_icon="🛹", layout="wide")
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&display=swap');
+:root {--ink:#211a14; --wall:#f4efe6; --line:rgba(33,26,20,.14); --red:#c2263b; --brass:#b48a3e;}
+html, body, [class*="css"], .stMarkdown, button, input, label {font-family:Inter,'Helvetica Neue',Arial,system-ui,sans-serif;}
+h1, h2, h3 {font-family:'Archivo Black','Arial Black','Helvetica Neue',Arial,sans-serif !important; letter-spacing:-.01em; font-weight:400 !important;}
+h3 {text-transform:uppercase; font-size:1.25rem !important; letter-spacing:.02em;}
+.stApp {background:linear-gradient(180deg,rgba(60,20,20,.07),transparent 140px), var(--wall);}
+.block-container {max-width:1200px; padding-top:1.6rem;}
+header[data-testid="stHeader"] {background:transparent;}
+
+/* hero: wordmark di dinding plester + deretan deck */
+.hero {position:relative; overflow:hidden; border-radius:28px; padding:34px 40px 30px; margin-bottom:20px;
+       background:linear-gradient(90deg,rgba(60,20,20,.08),rgba(255,255,255,.35) 30%,rgba(255,255,255,.25) 70%,rgba(60,20,20,.06)), #efe7dc;
+       box-shadow:inset 0 0 0 1px var(--line), 0 30px 60px -36px rgba(60,15,15,.35);}
+.eyebrow {font-size:11px; font-weight:700; letter-spacing:.22em; text-transform:uppercase; color:var(--red);}
+.hero h1 {font-size:clamp(2rem,5vw,3.6rem); line-height:.98; margin:.35rem 0 .2rem; padding:0; text-transform:uppercase; max-width:70%;}
+.hero h1 em {font-style:normal; color:var(--red);}
+.hero p {max-width:56%; margin:.6rem 0 0; color:rgba(33,26,20,.72); font-size:.98rem;}
+.rack {position:absolute; right:34px; top:18px; bottom:18px; display:flex; gap:14px; align-items:center;}
+.deck {display:inline-block; width:22px; height:128px; border-radius:11px / 16px; background:var(--c);
+       box-shadow:inset 0 0 0 2px rgba(255,255,255,.22), 3px 9px 10px rgba(50,12,14,.28);
+       transform:rotate(var(--r,0deg)); position:relative; flex:none;}
+.deck::before, .deck::after {content:""; position:absolute; left:3px; right:3px; height:9px; border-radius:3px;
+       background:linear-gradient(90deg,#b9b9bd,#f1f1f3 50%,#9d9da2);}
+.deck::before {top:20%;} .deck::after {bottom:20%;}
+.deck.mini {width:12px; height:46px; border-radius:6px / 9px; float:right; margin:0 0 6px 10px;}
+.deck.mini::before, .deck.mini::after {height:5px; left:2px; right:2px;}
+
+/* kartu metrik */
+[data-testid="stMetric"] {border-radius:18px; padding:16px 20px; background:rgba(255,255,255,.55);
+       -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); box-shadow:inset 0 0 0 1px var(--line);}
+[data-testid="stMetricLabel"] p {font-size:11px !important; font-weight:700; letter-spacing:.18em; text-transform:uppercase; opacity:.7;}
+[data-testid="stMetricValue"] {font-family:'Archivo Black','Arial Black',sans-serif; font-weight:400;}
+
+/* nav pil kaca buram */
+[role="tablist"] {gap:8px; border-bottom:none !important; flex-wrap:wrap;}
+[role="tab"] {border-radius:999px !important; padding:9px 20px !important; height:auto !important; white-space:nowrap;
+       background:rgba(255,255,255,.55); box-shadow:inset 0 0 0 1px var(--line); border-bottom:none !important;}
+[role="tab"] p {font-size:11px; font-weight:700; letter-spacing:.18em; text-transform:uppercase;}
+[role="tab"][aria-selected="true"] {background:var(--ink) !important;}
+[role="tab"][aria-selected="true"], [role="tab"][aria-selected="true"] p {color:#f4efe6 !important;}
+[role="tab"]::before, [role="tab"]::after, [role="tablist"]::before, [role="tablist"]::after,
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"], [data-testid="stTabHighlight"] {display:none !important;}
+
+/* kartu spesifikasi (frosted) */
+[data-testid="stVerticalBlockBorderWrapper"] {border-radius:20px !important; background:rgba(255,255,255,.55);
+       -webkit-backdrop-filter:blur(18px) saturate(1.15); backdrop-filter:blur(18px) saturate(1.15);
+       box-shadow:0 30px 60px -34px rgba(60,15,15,.35); transition:transform .25s ease;}
+[data-testid="stVerticalBlockBorderWrapper"]:hover {transform:translateY(-3px);}
+.stButton>button, .stDownloadButton>button {border-radius:999px; padding:.5rem 1.3rem; background:var(--ink); color:var(--wall);
+       border:none; font-size:11px; font-weight:700; letter-spacing:.18em; text-transform:uppercase;}
+.stButton>button:hover, .stDownloadButton>button:hover {background:var(--red); color:#fff;}
+[data-testid="stAlert"], [data-testid="stDataFrame"], [data-testid="stExpander"] {border-radius:16px;}
+
+/* papan split-flap untuk hasil prediksi */
+.board {display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:18px 22px; border-radius:16px; margin:8px 0 14px;
+        background:#1b1a1a; box-shadow:0 0 0 2px var(--brass), 0 24px 50px -22px rgba(30,10,10,.55);}
+.board .lbl {width:100%; font-size:10px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; color:#b9b0a0; margin-bottom:6px;}
+.flap {display:inline-flex; align-items:center; justify-content:center; width:26px; height:38px; border-radius:5px;
+       background:linear-gradient(180deg,#3d3a3a 0%,#2a2828 49%,#121111 51%,#1e1c1c 100%); color:#f2d595;
+       font-family:'Archivo Black','Arial Black',sans-serif; font-size:19px; box-shadow:0 2px 4px rgba(0,0,0,.4);
+       animation:flip .5s ease both; animation-delay:calc(var(--i)*22ms);}
+.flap.sp {background:none; box-shadow:none; width:12px; animation:none;}
+@keyframes flip {from {transform:rotateX(90deg); opacity:0;} to {transform:rotateX(0); opacity:1;}}
+@media (max-width:900px) {.rack {display:none;} .hero h1, .hero p {max-width:100%;} .flap {width:22px; height:32px; font-size:16px;}}
+@media (prefers-reduced-motion:reduce) {.flap {animation:none;} [data-testid="stVerticalBlockBorderWrapper"] {transition:none;}
+  [data-testid="stVerticalBlockBorderWrapper"]:hover {transform:none;}}
+</style>""", unsafe_allow_html=True)
 df, sc, km, peta, X, ev, ari = latih()
 
-st.title("Segmentasi Pelanggan Mall")
-st.caption("Final Project Data Mining dan Visualisasi · K-Means vs Agglomerative Hierarchical Clustering")
+_tilt = ["-9deg", "5deg", "-3deg", "8deg", "-6deg"]
+_rack = "".join(f'<span class="deck" style="--c:{w};--r:{t}"></span>' for w, t in zip(WARNA, _tilt))
+st.markdown(f'''<div class="hero"><div class="eyebrow">Final Project · Data Mining dan Visualisasi</div>
+<h1>Segmentasi <em>Pelanggan</em> Mall</h1>
+<p>K-Means vs Agglomerative Hierarchical Clustering. Setiap deck di rak mewakili satu segmen pelanggan.</p>
+<div class="rack">{_rack}</div></div>''', unsafe_allow_html=True)
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Jumlah pelanggan", len(df))
 c2.metric("Rata-rata usia", f"{df['Age'].mean():.1f} th")
@@ -146,7 +219,7 @@ with t1:
             with kol.container(border=True):
                 p = prof.loc[n]
                 w = WARNA[nama_urut.index(n)]
-                st.markdown(f"<span style='color:{w}'>●</span> **{n}**", unsafe_allow_html=True)
+                st.markdown(f"<span class='deck mini' style='--c:{w}'></span><span style='color:{w}'>●</span> **{n}**", unsafe_allow_html=True)
                 st.caption(f"{int(p.Jumlah)} pelanggan ({p.Persen}%) · usia {p.Usia} th · pendapatan {p.Pendapatan} k$ · skor {p.Skor_Belanja}")
                 st.write(STRATEGI[n])
     st.subheader("Profil usia dan gender")
@@ -236,7 +309,11 @@ with t3:
     inc = st.number_input("Pendapatan tahunan (k$)", 15, 137, 60)
     spd = st.slider("Spending Score", 1, 99, 50)
     label = km.predict(sc.transform(pd.DataFrame([[inc, spd]], columns=[INC, SPD])))[0]
-    st.success(f"Segmen: **{peta[label]}**")
+    _txt = f"{peta[label]}".upper()
+    _cells = "".join('<span class="flap sp"></span>' if ch == " " else f'<span class="flap" style="--i:{i}">{ch}</span>'
+                     for i, ch in enumerate(_txt))
+    st.markdown(f'<div class="board" role="status" aria-label="Segmen: {peta[label]}"><div class="lbl">Segmen pelanggan baru</div>{_cells}</div>',
+                unsafe_allow_html=True)
     st.write("Saran pemasaran:", STRATEGI[peta[label]])
     baru = pd.DataFrame({INC: [inc], SPD: [spd], "Label": ["Pelanggan baru"]})
     dasar = alt.Chart(baru).encode(x=alt.X(INC, scale=XS), y=alt.Y(SPD, scale=YS), tooltip=["Label", INC, SPD])
