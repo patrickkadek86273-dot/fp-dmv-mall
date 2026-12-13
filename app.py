@@ -176,6 +176,73 @@ header[data-testid="stHeader"] {background:transparent;}
 @media (max-width:900px) {.rack {display:none;} .hero h1, .hero p {max-width:100%;} .flap {width:22px; height:32px; font-size:16px;}}
 @media (prefers-reduced-motion:reduce) {.flap {animation:none;} [data-testid="stVerticalBlockBorderWrapper"] {transition:none;}
   [data-testid="stVerticalBlockBorderWrapper"]:hover {transform:none;}}
+
+/* ================= PERCANTIK TAMPILAN ================= */
+html {scroll-behavior:smooth;}
+::selection {background:var(--red); color:#fff;}
+.stApp {background:
+    radial-gradient(900px 420px at 10% -6%, rgba(194,38,59,.11), transparent 62%),
+    radial-gradient(800px 380px at 96% 0%, rgba(31,122,140,.11), transparent 60%),
+    linear-gradient(180deg,rgba(60,20,20,.07),transparent 140px), var(--wall);}
+.stApp ::-webkit-scrollbar {width:10px; height:10px;}
+.stApp ::-webkit-scrollbar-thumb {background:rgba(33,26,20,.25); border-radius:99px;}
+.stApp ::-webkit-scrollbar-thumb:hover {background:rgba(194,38,59,.7);}
+
+/* judul bagian: garis merah pendek sebagai penanda */
+.stApp h3::after {content:""; display:block; width:40px; height:4px; border-radius:99px; background:var(--red); margin-top:.45rem;}
+
+/* kartu metrik dan kartu segmen: terangkat saat disentuh */
+[data-testid="stMetric"] {transition:transform .3s ease, box-shadow .3s ease;}
+[data-testid="stMetric"]:hover {transform:translateY(-3px);
+    box-shadow:inset 0 0 0 1px var(--line), 0 20px 34px -22px rgba(60,15,15,.5);}
+[data-testid="stVerticalBlockBorderWrapper"] {transition:transform .3s ease, box-shadow .3s ease;}
+[data-testid="stVerticalBlockBorderWrapper"]:hover {box-shadow:0 36px 64px -30px rgba(60,15,15,.5);}
+
+/* navigasi tab */
+[role="tab"] {transition:background-color .25s ease, box-shadow .25s ease, transform .25s ease;}
+[role="tab"]:hover {transform:translateY(-1px); background:rgba(255,255,255,.9);}
+[role="tab"][aria-selected="true"]:hover {background:var(--ink) !important;}
+
+/* komponen lain */
+[data-testid="stAlert"], [data-testid="stAlertContainer"] {background:rgba(255,255,255,.62) !important;}
+[data-testid="stAlert"] {box-shadow:inset 4px 0 0 var(--red), inset 0 0 0 1px var(--line);}
+[data-testid="stDataFrame"] {box-shadow:inset 0 0 0 1px var(--line); overflow:hidden;}
+[data-testid="stExpander"] {background:rgba(255,255,255,.5); box-shadow:inset 0 0 0 1px var(--line);}
+.stApp [data-testid="stNumberInput"] input:focus, .stApp [data-baseweb="select"]:focus-within {
+    box-shadow:0 0 0 2px var(--red) !important;}
+
+/* ================= EFEK FADE ================= */
+@keyframes pudar {from {opacity:0; transform:translateY(12px);} to {opacity:1; transform:none;}}
+@keyframes naik  {from {opacity:0; transform:translateY(26px);} to {opacity:1; transform:none;}}
+@keyframes terbit {from {opacity:0; transform:translateY(46px) rotate(var(--r,0deg));}
+                   to   {opacity:1; transform:translateY(0) rotate(var(--r,0deg));}}
+
+/* 1) pindah menu: isi tab yang baru dibuka muncul perlahan */
+[role="tabpanel"]:not([hidden]) {animation:pudar .5s cubic-bezier(.22,.61,.36,1) backwards;}
+
+/* 2) saat halaman dibuka: judul pudar masuk, deck di rak naik satu per satu */
+.hero .eyebrow, .hero h1, .hero p {animation:pudar .7s ease backwards;}
+.hero h1 {animation-delay:.08s;} .hero p {animation-delay:.16s;}
+.rack .deck {animation:terbit .85s cubic-bezier(.2,.8,.2,1) backwards; transition:transform .3s ease;}
+.rack .deck:nth-child(1) {animation-delay:.10s;} .rack .deck:nth-child(2) {animation-delay:.18s;}
+.rack .deck:nth-child(3) {animation-delay:.26s;} .rack .deck:nth-child(4) {animation-delay:.34s;}
+.rack .deck:nth-child(5) {animation-delay:.42s;}
+.rack .deck:hover {transform:translateY(-8px) rotate(var(--r,0deg));}
+
+/* 3) saat di-scroll: tiap elemen pudar masuk ketika muncul di layar
+      (Chrome, Edge, Safari terbaru; browser lain menampilkan konten biasa) */
+@supports (animation-timeline: view()) {
+  [data-testid="stElementContainer"]:not([data-testid="stHorizontalBlock"] *):not(:has([data-testid="stTabs"])),
+  [data-testid="stHorizontalBlock"]:not([data-testid="stHorizontalBlock"] *) {
+    animation:naik linear backwards; animation-timeline:view(); animation-range:entry 0% entry 35%;}
+}
+
+@media (prefers-reduced-motion:reduce) {
+  html {scroll-behavior:auto;}
+  [role="tabpanel"], .hero .eyebrow, .hero h1, .hero p, .rack .deck,
+  [data-testid="stElementContainer"], [data-testid="stHorizontalBlock"] {animation:none !important;}
+  [data-testid="stMetric"]:hover, [role="tab"]:hover, .rack .deck:hover {transform:none;}
+}
 </style>""", unsafe_allow_html=True)
 df, sc, km, peta, X, ev, ari = latih()
 
