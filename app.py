@@ -92,7 +92,7 @@ def scatter(data, kolom, judul):
         shape=alt.Shape(kolom, legend=None),
         tooltip=["CustomerID", "Gender", "Age", INC, SPD, kolom]).properties(title=judul, height=360)
 
-st.set_page_config(page_title="Segmentasi Pelanggan Mall", page_icon="🛹", layout="wide")
+st.set_page_config(page_title="Peta Segmen dan Rekomendasi Promosi Pelanggan Mall", page_icon="🛹", layout="wide")
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&display=swap');
@@ -243,15 +243,48 @@ html {scroll-behavior:smooth;}
   [data-testid="stElementContainer"], [data-testid="stHorizontalBlock"] {animation:none !important;}
   [data-testid="stMetric"]:hover, [role="tab"]:hover, .rack .deck:hover {transform:none;}
 }
+
+/* judul lebih panjang: ukuran disesuaikan agar muat 2-3 baris */
+.hero h1 {font-size:clamp(1.7rem,3.6vw,2.7rem); line-height:1.04;}
+
+/* ===== menu tab: teks "berputar" naik saat disentuh ===== */
+[role="tab"] {padding:0 22px !important; height:38px !important; overflow:hidden;}
+[role="tab"] p {margin:0 !important; line-height:38px !important; height:38px;
+    text-shadow:0 38px 0 var(--red); transition:transform .38s cubic-bezier(.65,0,.35,1);}
+[role="tab"][aria-selected="true"] p {text-shadow:0 38px 0 #f4efe6;}
+[role="tab"]:hover p {transform:translateY(-38px);}
+
+/* ===== teks berjalan nama segmen ===== */
+.marquee {overflow:hidden; border-radius:999px; margin:0 0 18px; padding:12px 0;
+    background:rgba(255,255,255,.55); box-shadow:inset 0 0 0 1px var(--line);
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);}
+.mq-track {display:flex; width:max-content; animation:jalan 40s linear infinite;}
+.marquee:hover .mq-track {animation-play-state:paused;}
+.mq-item {display:inline-flex; align-items:center; gap:12px; padding:0 30px; white-space:nowrap;
+    font-size:11px; font-weight:700; letter-spacing:.18em; text-transform:uppercase;}
+.mq-dot {display:inline-block; width:10px; height:22px; border-radius:5px / 8px; font-style:normal;
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3);}
+@keyframes jalan {to {transform:translateX(-50%);}}
+@media (prefers-reduced-motion:reduce) {
+  .mq-track {animation:none;}
+  [role="tab"] p {transition:none;} [role="tab"]:hover p {transform:none;}
+}
 </style>""", unsafe_allow_html=True)
 df, sc, km, peta, X, ev, ari = latih()
 
 _tilt = ["-9deg", "5deg", "-3deg", "8deg", "-6deg"]
 _rack = "".join(f'<span class="deck" style="--c:{w};--r:{t}"></span>' for w, t in zip(WARNA, _tilt))
 st.markdown(f'''<div class="hero"><div class="eyebrow">Final Project · Data Mining dan Visualisasi</div>
-<h1>Segmentasi <em>Pelanggan</em> Mall</h1>
+<h1>Peta <em>Segmen</em> dan Rekomendasi Promosi Pelanggan Mall</h1>
 <p>K-Means vs Agglomerative Hierarchical Clustering. Setiap deck di rak mewakili satu segmen pelanggan.</p>
 <div class="rack">{_rack}</div></div>''', unsafe_allow_html=True)
+
+# teks berjalan: nama kelima segmen (urutan dan warna sama dengan grafik)
+_mq_half = "".join(f'<span class="mq-item"><i class="mq-dot" style="background:{w}"></i>{n}</span>'
+                   for w, n in zip(WARNA, sorted(STRATEGI))) * 2
+st.markdown(f'<div class="marquee" aria-hidden="true"><div class="mq-track">{_mq_half}{_mq_half}</div></div>',
+            unsafe_allow_html=True)
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Jumlah pelanggan", len(df))
 c2.metric("Rata-rata usia", f"{df['Age'].mean():.1f} th")
